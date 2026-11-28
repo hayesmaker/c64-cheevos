@@ -46,6 +46,8 @@ cheevos.ramRead = (addr) => emulator.ramRead(addr)
 
 Only use the readers that the class needs. Most classes use `cpuReadNS`; some games require `cpuRead` or `ramRead`.
 
+On the Ultimate, all three readers come from a DMA `readmem` of the declared `ultimateMemoryRanges`, which is the CPU view at the moment of the read, so `ramRead` can't see RAM hidden under ROM there. If a game keeps values under cartridge ROM or KERNAL (common with EasyFlash games that bank the cart in during play), read a copy that lives in plain RAM instead, such as the HUD in screen or sprite memory. See `docs/rocnrope/README.md` for an example.
+
 ## State Fields
 
 Track only the state needed to detect transitions cleanly:
