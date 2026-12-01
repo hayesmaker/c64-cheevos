@@ -22,4 +22,5 @@ export const cheevosRegistry = {
   'road-runner': () => import('./cheevos/RoadRunner.js'),
   'panther': () => import('./cheevos/Panther.js'),
   'roc-n-rope': () => import('./cheevos/RocnRope.js'),
+  'penetrator': () => import('./cheevos/Penetrator.js'),
 }

@@ -35,6 +35,7 @@ All games with achievement checkmarks have achievements that can be unlocked in 
 | Mario's Cement Factory | `mario-cf`          | ✅           | ✅            |
 | Mole Attack            | `mole-attack`       | ✅           | ❌            |
 | Panther                | `panther`           | ✅           | ❌            |
+| Penetrator             | `penetrator`        | ✅           | ❌            |
 | Munchy Worm            | `munchy-worm`       | ✅           | ❌            |
 | Park Patrol            | `park-patrol`       | ❌           | ❌            |
 | Potty Pigeon           | `potty-pigeon`      | ✅           | ❌            |
