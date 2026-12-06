@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { ActionBiker, CheevoTemplate, RainbowIslands, Uridium, createCheevos } from '../src/index.js'
+import { ActionBiker, CheevoTemplate, RainbowIslands, RocnRope, SantasChristmasCapers, Uridium, createCheevos } from '../src/index.js'
 
 describe('createCheevos', () => {
   test('loads a registered cheevos class by detector id', async () => {
@@ -31,6 +31,20 @@ describe('createCheevos', () => {
     })
 
     expect(cheevos).toBeInstanceOf(ActionBiker)
+  })
+
+  test.each([
+    ["Santa's Christmas Capers", SantasChristmasCapers],
+    ['Santa\u2019s Christmas Capers', SantasChristmasCapers],
+    ["Roc'n Rope", RocnRope]
+  ])('resolves the title %s with an apostrophe', async (title, CheevosClass) => {
+    const cheevos = await createCheevos(title, {
+      gameId: 'game1',
+      user: { id: 'user1', username: 'player1' },
+      cheevosSet: { _id: 'set1', cheevos: [] }
+    })
+
+    expect(cheevos).toBeInstanceOf(CheevosClass)
   })
 
   test('falls back to generic template for unknown detector id', async () => {
