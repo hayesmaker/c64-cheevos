@@ -16,8 +16,13 @@ const ADDR = {
   aliveP2: 0x18db,
   players: 0x18dc,
   training: 0x18dd,
+  lastKey: 0x2693,
   recorder: 0x5306
 }
+
+const NO_KEY = 0xff
+const KEY_1 = 0x31
+const KEY_2 = 0x32
 
 // Writes a score as one decimal digit per byte, least significant first.
 const setDigits = (memory, address, score) => {
@@ -37,6 +42,7 @@ const titleMemory = () => {
     [ADDR.aliveP2]: 0,
     [ADDR.players]: 1,
     [ADDR.training]: 0,
+    [ADDR.lastKey]: NO_KEY,
     [ADDR.recorder]: 1
   }
   ;[0x0d, 0x02, 0x03, 0x12, 0x13, 0x01].forEach((b, i) => { memory[ADDR.score + i] = b })
@@ -52,6 +58,7 @@ const startGame = (memory, players = 1) => {
   memory[ADDR.aliveP1] = 1
   memory[ADDR.aliveP2] = players === 2 ? 1 : 0
   memory[ADDR.recorder] = players === 2 ? 0 : 1
+  memory[ADDR.lastKey] = players === 2 ? KEY_2 : KEY_1
 }
 
 // The last ship has gone and the game is back on the title screen.
@@ -63,6 +70,7 @@ const backToTitle = (memory) => {
   memory[ADDR.livesP2] = 2
   memory[ADDR.aliveP1] = 1
   memory[ADDR.aliveP2] = 0
+  memory[ADDR.lastKey] = NO_KEY
 }
 
 const createPenetrator = (memory, overrides = {}) => {
@@ -197,6 +205,42 @@ describe('Penetrator', () => {
     expect(gameOver).toHaveBeenCalledWith({ score: 2100, highScore: 2100 })
     expect(postScore).toHaveBeenCalledTimes(1)
     expect(postScore).toHaveBeenCalledWith('penetrator-game', 2100, 'user1', 'player1')
+  })
+
+  // Destroying the neutron bomb shows fireworks, then the game sets the stage to 0
+  // for about 15 frames ($4ED0) before starting the next loop at stage 1, keeping
+  // the score, lives and the key that started the game. Seen in c64-agent.
+  test('keeps playing through the loop restart after the neutron bomb', () => {
+    for (const players of [1, 2]) {
+      const postScore = vi.fn().mockResolvedValue({})
+      const memory = titleMemory()
+      const penetrator = createPenetrator(memory, { postScore })
+      const gameOver = listen(penetrator, 'gameOver')
+
+      penetrator.execute()
+      startGame(memory, players)
+      penetrator.execute()
+      setDigits(memory, ADDR.score, 23450)
+      memory[ADDR.stage] = 5
+      memory[ADDR.endOfWorld] = 1
+      penetrator.execute()
+
+      memory[ADDR.stage] = 0
+      memory[ADDR.endOfWorld] = 0
+      penetrator.execute()
+      memory[ADDR.stage] = 1
+      setDigits(memory, ADDR.score, 24000)
+      penetrator.execute()
+
+      expect(gameOver, `${players} players`).not.toHaveBeenCalled()
+      expect(postScore, `${players} players`).not.toHaveBeenCalled()
+      expect(penetrator.isGameOver).toBe(false)
+      expect(penetrator.score).toBe(24000)
+
+      backToTitle(memory)
+      penetrator.execute()
+      expect(gameOver, `${players} players`).toHaveBeenCalledWith({ score: 24000, highScore: 24000 })
+    }
   })
 
   test('ends the game as soon as every player is out', () => {

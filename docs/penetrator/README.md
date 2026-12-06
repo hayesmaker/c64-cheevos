@@ -25,6 +25,8 @@ The game runs with `$01 = $3D` (KERNAL and BASIC out). Screen RAM is at `$E800`
 | `$18DC` | Number of players |
 | `$18DD` | `1` in training mode. Training skips scoring and never ends the game |
 | `$18DE` | `1` while the ship is crashing |
+| `$2693` | Last key read by the keyboard scanner at `$2694`, which only the title menu (`$2EE3`) and the training stage prompt (`$3006`) call. `$FF` on the title with no key held. In a game it keeps the key that started it, `$31` ('1') or `$32` ('2'), until the title is back |
+| `$4C06`-`$4C08` | Neutron bomb hit / loop-end state. Cleared by the loop restart at `$4ED0` |
 | `$5306` | Joystick recorder mode: `2` = demo playback, `1` = recording (title screen and 1-player games), `0` = off (2-player games, landscape editor) |
 
 ## Game flow
@@ -38,6 +40,11 @@ The game runs with `$01 = $3D` (KERNAL and BASIC out). Screen RAM is at `$E800`
 - **Lose a ship** (`$1917`): the score is copied to the player's saved slot, lives
   are decremented, then the next player (or the same one) waits on a `PLAYER n`
   screen for fire.
+- **Neutron bomb**: destroying it plays the fireworks (`$4E7C`), then `$4ED0`
+  sets the stage to `0` and the landscape position back to the start. The stage
+  stays `0` for about 15 frames (0.3s) while stage 1 is redrawn, then goes to `1`.
+  Score, lives, alive flags and recorder are untouched. Only `$2693` tells it apart
+  from the title screen: it still holds the `1` / `2` that started the game.
 - **Game over**: when every player is out the game goes straight back to the
   title setup (stage `0`). `$D5` and the saved slots still hold the final scores
   on the title screen, until the next game starts.
@@ -46,7 +53,10 @@ The game runs with `$01 = $3D` (KERNAL and BASIC out). Screen RAM is at `$E800`
 
 - In a game: stage `1`-`5`, recorder not `2`, not training.
 - New game: in a game after game over, and the score is `0`.
-- Game over: both alive flags `0`, or no longer in a game (title). The submitted
+- Between loops: stage `0` and `$2693` is `$31` or `$32`. This doesn't count as
+  leaving the game.
+- Game over: both alive flags `0`, or no longer in a game and not between loops
+  (the title, or the demo after it). The submitted
   score is the best of the tracked score and each player's saved slot, so a
   2-player game submits the higher of the two scores.
 - `this.stage` and `this.reachedBase` (`$18CB`) are tracked for future
@@ -58,6 +68,7 @@ The game runs with `$01 = $3D` (KERNAL and BASIC out). Screen RAM is at `$E800`
 - `$00ED` (1): stage
 - `$18BD` (`$23`): saved scores, end-of-landscape flag, player, lives, alive flags,
   players, training
+- `$2693` (1): last title menu key
 - `$5306` (1): demo recorder mode
 
 ## Testing with c64-ready
@@ -71,5 +82,5 @@ field has the `c64-agent` arguments that produced it, for example:
 ```sh
 npx -y -p c64-ready@3.3.1 c64-agent dumps/Penetrator.crt --frames 2100 \
   --at 150:press=1 --at 200:joy2=fire \
-  --dump '$00d5:6' --dump '$00ed:1' --dump '$18bd:35' --dump '$5306:1'
+  --dump '$00d5:6' --dump '$00ed:1' --dump '$18bd:35' --dump '$2693:1' --dump '$5306:1'
 ```

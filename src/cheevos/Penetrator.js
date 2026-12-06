@@ -16,10 +16,16 @@ const MEM_LIVES = 0x18d8          // spare ships per player (P1, P2). $FF once t
 const MEM_PLAYERS = 0x18dc        // number of players, 1 or 2
 const MEM_ALIVE = 0x18da          // per-player still-in-the-game flags (P1, P2)
 const MEM_TRAINING = 0x18dd       // 1 in training mode (no score, no game over)
+const MEM_LAST_KEY = 0x2693       // last key read by the title menu, see KEY_1 / KEY_2
 const MEM_RECORDER = 0x5306       // joystick recorder: 2 = demo playback, 1 = recording (1-player game/title), 0 = off
 
 const RECORDER_DEMO = 2
 const MAX_LIVES = 9
+// The title menu's key scanner ($2694) leaves the key it read here: $FF on the
+// title, or the '1' / '2' that started the game. Nothing else calls the scanner
+// (only the training stage prompt), so it keeps that key for the whole game.
+const KEY_1 = 0x31
+const KEY_2 = 0x32
 
 class Penetrator {
   static ultimate = {
@@ -29,6 +35,7 @@ class Penetrator {
       { address: MEM_STAGE, length: 1, label: 'Stage' },
       // $18BD-$18DF: saved scores, end-of-world flag, player, lives, alive flags, players, training.
       { address: MEM_SAVED_SCORES, length: 0x23, label: 'Player state' },
+      { address: MEM_LAST_KEY, length: 1, label: 'Title menu key' },
       { address: MEM_RECORDER, length: 1, label: 'Demo recorder mode' }
     ]
   }
@@ -141,11 +148,22 @@ class Penetrator {
     return this.isGameOver && this.getIsFlying() && this.getScore() === 0
   }
 
+  // Destroying the neutron bomb ends the loop: after the fireworks the game sets
+  // the stage to 0 for about 15 frames ($4ED0) while it redraws stage 1. The title
+  // also has stage 0, but there the menu has read the keyboard, so the last key is
+  // no longer the '1' / '2' that started the game.
+  getIsBetweenLoops() {
+    const key = this.cpuReadNS(MEM_LAST_KEY)
+    return this.getStage() === 0 && (key === KEY_1 || key === KEY_2)
+  }
+
   // Losing the last ship clears the player's alive flag, then the game drops back
   // to the title screen, which sets the stage to 0. A slow poll may only see the
-  // title, so either counts. Quitting to the title mid-game counts too.
+  // title (or the demo, after it), so that counts too. Quitting to the title
+  // mid-game counts too.
   gameOverCheck() {
-    return !this.isGameOver && (this.getAllPlayersOut() || !this.getIsFlying())
+    return !this.isGameOver &&
+      (this.getAllPlayersOut() || (!this.getIsFlying() && !this.getIsBetweenLoops()))
   }
 
   execute() {
