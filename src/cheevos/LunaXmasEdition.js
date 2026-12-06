@@ -4,26 +4,31 @@ import { camelize } from '../helpers/string-utils.js'
 // Luna XMAS Edition (orig. code: Shallan, xmas edition by Stepz).
 // Runs from dumps/luna-xmas-edition.prg, built from the Excess crack with the
 // cracktro, trainer and high-score saver removed (docs/luna-xmas-edition/build-prg.py).
-//
-// TODO: every address below is a placeholder. Fill them in from the debugger,
-// then implement the TODOs in the readers and checks underneath.
-const MEM_SCORE = 0x0000          // TODO: score (HUD shows 7 digits: "score:0000000")
-const SCORE_LENGTH = 7            // TODO: number of bytes the score uses
-const MEM_LIVES = 0x0000          // TODO: lives / ships left
-const MEM_WAVE = 0x0000           // TODO: wave number (HUD "wave:001", 000 before the first wave starts)
-const MEM_POWER = 0x0000          // TODO: power (HUD "power:")
-const MEM_GAME_STATE = 0x0000     // TODO: something that tells title / attract mode apart from a game
+// Addresses come from a disassembly of the game, see docs/luna-xmas-edition/README.md.
+// Everything is plain RAM, so the Ultimate's DMA sees the same values.
+const MEM_TITLE = 0x080e          // 1 on the title screen, 0 from pressing fire until back on the title
+const MEM_SPEED = 0x2401          // scroll speed: 2 on the title, 1-7 in a game, 0 on the GAME OVER screen
+const MEM_POWER = 0x4b4f          // power bar, 0-$24
+const MEM_FULL_POWER = 0x4b50     // 1 while power is full (rapid fire)
+const MEM_CRASHED = 0x4b51        // 1 when the sleigh hits anything (the game has no lives)
+const MEM_WAVE = 0x50e1           // wave, 0 until the first wave starts
+const MEM_SCORE = 0xc3c7          // score: only kept as 7 HUD screen codes, '0'-'9' = $30-$39
+const SCORE_DIGITS = 7
+
+const DIGIT_0 = 0x30
+const SPEED_GAME_OVER = 0
+const MAX_POWER = 0x24
 
 class LunaXmasEdition {
   static ultimate = {
     pollIntervalMs: 500,
-    // TODO: one range per address used above (merge neighbours into one range).
     memoryRanges: [
-      { address: MEM_SCORE, length: SCORE_LENGTH, label: 'Score' },
-      { address: MEM_LIVES, length: 1, label: 'Lives' },
+      { address: MEM_TITLE, length: 1, label: 'Title screen' },
+      { address: MEM_SPEED, length: 1, label: 'Scroll speed' },
+      // $4B4F-$4B51: power, full power, crashed
+      { address: MEM_POWER, length: 3, label: 'Power and crash' },
       { address: MEM_WAVE, length: 1, label: 'Wave' },
-      { address: MEM_POWER, length: 1, label: 'Power' },
-      { address: MEM_GAME_STATE, length: 1, label: 'Game state' }
+      { address: MEM_SCORE, length: SCORE_DIGITS, label: 'Score (HUD)' }
     ]
   }
 
@@ -47,53 +52,68 @@ class LunaXmasEdition {
   resetGameVars() {
     this.score = 0
     this.highScore = 0
-    this.lives = 0
     this.wave = 0
+    this.power = 0
     this.isGameOver = true
   }
 
   newGameVars() {
     this.isGameOver = false
-    this.score = this.getScore()
-    this.lives = this.getLives()
+    this.score = 0
     this.wave = this.getWave()
-    console.log(`${this.name}::Start New Game`, this.score, this.lives)
+    this.power = this.getPower()
+    console.log(`${this.name}::Start New Game`)
   }
 
+  // The score only exists as HUD digits on the bottom screen row. On the title
+  // screen that row is a scroller, so this returns null when it isn't all digits.
   getScore() {
-    // TODO: decode the score bytes at MEM_SCORE (screen codes, one digit per
-    // byte, BCD...). See Penetrator.readDigits or convertMemToScoreDigits.
-    return 0
-  }
-
-  getLives() {
-    // TODO
-    return this.cpuReadNS(MEM_LIVES)
+    let score = 0
+    for (let i = 0; i < SCORE_DIGITS; i++) {
+      const digit = this.cpuReadNS(MEM_SCORE + i) - DIGIT_0
+      if (digit < 0 || digit > 9) return null
+      score = score * 10 + digit
+    }
+    return score
   }
 
   getWave() {
-    // TODO
     return this.cpuReadNS(MEM_WAVE)
   }
 
   getPower() {
-    // TODO
-    return this.cpuReadNS(MEM_POWER)
+    return Math.min(this.cpuReadNS(MEM_POWER), MAX_POWER)
   }
 
+  getHasFullPower() {
+    return this.cpuReadNS(MEM_FULL_POWER) !== 0
+  }
+
+  getIsTitle() {
+    return this.cpuReadNS(MEM_TITLE) !== 0
+  }
+
+  getIsGameOverScreen() {
+    return !this.getIsTitle() && this.cpuReadNS(MEM_SPEED) === SPEED_GAME_OVER
+  }
+
+  getHasCrashed() {
+    return this.cpuReadNS(MEM_CRASHED) !== 0
+  }
+
+  // Flying: past the title, not crashed and not on the GAME OVER screen.
   getIsPlaying() {
-    // TODO: true only during a real game (not the title screen or attract mode)
-    return false
+    return !this.getIsTitle() && !this.getIsGameOverScreen() && !this.getHasCrashed()
   }
 
   newGameCheck() {
-    // TODO: e.g. playing, score 0 and lives at their starting value
-    return this.isGameOver && this.getIsPlaying()
+    return this.isGameOver && this.getIsPlaying() && this.getScore() === 0
   }
 
+  // One crash ends the game. The crash flag is cleared again on the GAME OVER
+  // screen, so a slow poll may only see that screen (or the title after it).
   gameOverCheck() {
-    // TODO: e.g. lives gone, or no longer playing (the GAME OVER screen / title)
-    return !this.isGameOver && false
+    return !this.isGameOver && !this.getIsPlaying()
   }
 
   execute() {
@@ -104,6 +124,12 @@ class LunaXmasEdition {
 
     if (this.isGameOver) {
       return
+    }
+
+    // Score is still on the HUD after a crash and on the GAME OVER screen.
+    const currentScore = this.getScore()
+    if (currentScore !== null && currentScore > this.score) {
+      this.score = currentScore
     }
 
     if (this.gameOverCheck()) {
@@ -128,18 +154,8 @@ class LunaXmasEdition {
       return
     }
 
-    const currentScore = this.getScore()
-    if (currentScore !== this.score) {
-      this.score = currentScore
-    }
-
-    const currentLives = this.getLives()
-    if (currentLives !== this.lives) {
-      this.lives = currentLives
-      this.watcher.dispatch('livesChange', { lives: this.lives })
-    }
-
     this.wave = this.getWave()
+    this.power = this.getPower()
 
     this.checkCheevos()
   }
@@ -149,10 +165,9 @@ class LunaXmasEdition {
       const hasPopped = poppedCheevos.some((p) => p.achievement._id === c._id)
       let checkFn = () => false
 
-      // TODO: add cases keyed by camelize(c.title), for example:
-      //   case 'reachWave5':
-      //     checkFn = () => this.wave >= 5
-      //     break
+      // No achievements yet: add cases here keyed by camelize(c.title), e.g.
+      //   case 'reachWave5': checkFn = () => this.wave >= 5; break
+      // this.score, this.wave, this.power and getHasFullPower() are available.
       switch (camelize(c.title)) {
       }
 
