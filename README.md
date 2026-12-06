@@ -41,6 +41,7 @@ All games with achievement checkmarks have achievements that can be unlocked in 
 | Potty Pigeon           | `potty-pigeon`      | ✅           | ❌            |
 | Rainbow Islands        | `rainbow-islands    | ✅           | ✅            | 
 | Road Runner            | `road-runner`       | ✅           | ❌            |
+| Santa's Christmas Capers | `santas-christmas-capers` | ✅     | ❌            |
 | Stix                   | `stix`              | ✅           | ❌            |
 | Tilt                   | `tilt`              | ✅           | ❌            |
 | Up 'n Down             | `up-n-down`         | ✅           | ❌            |

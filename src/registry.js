@@ -24,4 +24,5 @@ export const cheevosRegistry = {
   'roc-n-rope': () => import('./cheevos/RocnRope.js'),
   'penetrator': () => import('./cheevos/Penetrator.js'),
   'luna-xmas-edition': () => import('./cheevos/LunaXmasEdition.js'),
+  'santas-christmas-capers': () => import('./cheevos/SantasChristmasCapers.js'),
 }
