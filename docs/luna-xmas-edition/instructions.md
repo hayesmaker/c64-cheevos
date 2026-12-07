@@ -66,24 +66,24 @@ There are 16 kinds of enemy. Each one appears once every 16 waves, in a shuffled
 
 ![The 16 enemies](enemies.png)
 
-| | Enemy |
-|---|-------|
-| 1 | Snowman head |
-| 2 | Jack-in-the-box |
-| 3 | Santa |
-| 4 | Candy cane |
-| 5 | Star |
-| 6 | Bauble |
+| | Enemy                          |
+|---|--------------------------------|
+| 1 | Snowman head                   |
+| 2 | Jack-in-the-box                |
+| 3 | Nut Crackers                   |
+| 4 | Candy cane                     |
+| 5 | Star                           |
+| 6 | Bauble                         |
 | 7 | Space invader (in a Santa hat) |
-| 8 | Present |
-| 9 | Brussels sprouts |
-| 10 | Christmas tree |
-| 11 | Gingerbread man |
-| 12 | Stocking |
-| 13 | Bell |
-| 14 | Snowflake |
-| 15 | Hot chocolate |
-| 16 | Candles |
+| 8 | Present                        |
+| 9 | Jingle Bells                   |
+| 10 | Christmas tree                 |
+| 11 | Gingerbread man                |
+| 12 | Stocking                       |
+| 13 | Bell                           |
+| 14 | Snowflake                      |
+| 15 | Hot chocolate                  |
+| 16 | Candles                        |
 
 They're all worth the same points. Only the wave number changes the score (see below).
 
